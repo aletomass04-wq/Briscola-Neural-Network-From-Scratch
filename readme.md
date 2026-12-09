@@ -17,8 +17,8 @@ Modello `briscola_model_V4.npz`, che gioca sempre la carta più probabile. Chi i
 ## Come provarlo
 
 ```bash
-git clone https://github.com/aletomass04-wq/briscola-rl.git
-cd briscola-rl
+git clone https://github.com/aletomass04-wq/Briscola-Neural-Network-From-Scratch.git
+cd Briscola-Neural-Network-From-Scratch
 pip install -r requirements.txt
 cd briscola
 python play.py
