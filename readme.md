@@ -1,20 +1,20 @@
 # Briscola RL
 
-Un agente che gioca a Briscola a due, addestrato con PPO. Rete neurale, backpropagation e Adam li ho scritti a mano in NumPy, senza PyTorch o simili.
+An agent that plays two-player Briscola (a traditional Italian card game), trained with PPO. The neural network, backpropagation and the Adam optimizer are all written by hand in NumPy, with no PyTorch or similar frameworks.
 
 
-## Risultati
+## Results
 
-Modello `briscola_model_V4.npz`, che gioca sempre la carta più probabile. Chi inizia si alterna; la percentuale è sul totale delle partite, pareggi compresi.
+Model `briscola_model_V4.npz`, always playing the most probable card. The starting player alternates; percentages are over all games played, draws included.
 
-| Avversario | Partite | Vittorie | Pareggi |
+| Opponent | Games | Wins | Draws |
 |---|---:|---:|---:|
-| Casuale | 2000 | 92,7% | 0,5% |
-| Euristico | 2000 | 74,3% | 1,9% |
-| Euristico plus | 2000 | 79,1% | 1,6% |
-| Agente forte | 1000 | 64,0% | 2,4% |
+| Random | 2000 | 92.7% | 0.5% |
+| Heuristic | 2000 | 74.3% | 1.9% |
+| Heuristic plus | 2000 | 79.1% | 1.6% |
+| Strong agent | 1000 | 64.0% | 2.4% |
 
-## Come provarlo
+## How to try it
 
 ```bash
 git clone https://github.com/aletomass04-wq/Briscola-Neural-Network-From-Scratch.git
@@ -24,54 +24,52 @@ cd briscola
 python play.py
 ```
 
-I comandi vanno lanciati da dentro `briscola/`, perché gli import partono da lì. Su Linux per la GUI può servire `sudo apt install python3-tk`.
+Commands must be run from inside `briscola/`, because imports are resolved from there. On Linux the GUI may require `sudo apt install python3-tk`.
 
-Altri comandi:
+Other commands:
 
 ```bash
-python play.py briscola_model_H.npz    # gioca contro un altro modello
-python -m briscola_gioco.evaluate      # euristico contro casuale
-python train_partita.py                # training sulla partita intera
-python train_finale.py                 # training solo sul finale
+python play.py briscola_model_H.npz    # play against another model
+python -m briscola_gioco.evaluate      # heuristic vs random
+python train_partita.py                # training on the full game
+python train_finale.py                 # training on the endgame only
 ```
 
-Entrambi i training ripartono da `briscola_model_V4.npz` e dal critico `velue_model_206_V4.npz`, e alla fine li sovrascrivono.
+Both training scripts start from `briscola_model_V4.npz` and the critic `velue_model_206_V4.npz`, and overwrite them when they finish.
 
-## Come funziona
+## How it works
 
-**Stato.** L'attore riceve 163 numeri: quattro one-hot da 40 (mano, carta in tavola, briscola, carte uscite), più i punti dei due giocatori e quanta parte del mazzo resta. Il critico ne riceve 206, perché vede anche la mano dell'avversario e che tipo di avversario sta affrontando. Siccome serve solo in training, può "barare" senza che la policy finale ne approfitti.
+**State.** The actor receives 163 inputs: four 40-dim one-hot vectors (hand, card on the table, trump card, cards already played), plus both players' points and the fraction of the deck still remaining. The critic receives 206 inputs, because it also sees the opponent's hand and which type of opponent it is facing. Since the critic is only used during training, it can "cheat" without the final policy taking advantage of it.
 
-**Reti.** L'attore è un MLP 163 → 256 → 256 → 40 con softmax mascherata sulle carte in mano. Il critico è un MLP 206 → 128 → 128 → 1. Il backward e Adam sono in `nn/`, e `nn/gradient_check.py` li confronta con le differenze finite (errore relativo intorno a 1e-10).
+**Networks.** The actor is an MLP 163 → 256 → 256 → 40 with a softmax masked to the cards in hand. The critic is an MLP 206 → 128 → 128 → 1. The backward pass and Adam live in `nn/`, and `nn/gradient_check.py` compares them against finite differences (relative error around 1e-10).
 
-**Reward.** A ogni presa la reward vale i punti presi o persi divisi per 11, e a fine partita si aggiunge ±1. Durante il training il peso si sposta gradualmente dai punti della singola presa al risultato finale. L'ho fatto perché, a causa della reward function, il modello tendeva a usare tre e assi di briscola per prendere pochi punti a inizio partita. Con questa soluzione, verso fine training il segnale viene quasi esclusivamente da vittoria o sconfitta, e questo ha aiutato a risolvere il problema.
+**Reward.** At each trick the reward equals the points won or lost divided by 11, and a ±1 is added at the end of the game. During training the weight gradually shifts from per-trick points to the final outcome. I did this because, with the original reward function, the model tended to spend trump threes and aces to grab a few points early in the game. With this schedule, towards the end of training the signal comes almost entirely from winning or losing, which helped fix the problem.
 
-**Training.** Ci sono 3000 iterazioni da 1024 partite, con vantaggi GAE e aggiornamento PPO con clip a 0.2 e bonus di entropia decrescente.
+**Training.** 3000 iterations of 1024 games each, with GAE advantages and PPO updates with clipping at 0.2 and a decaying entropy bonus.
 
-Dopo 3000 iterazioni in cui il modello si è allenato solo contro il bot che gioca casualmente, lo batteva circa l'85% delle volte. Dopodiché sono passato a un pool di avversari diversi, tra versioni vecchie della rete e tre bot euristici.
+After 3000 iterations training only against a bot that plays randomly, the model beat it about 85% of the time. I then switched to a pool of different opponents: older versions of the network and three heuristic bots.
 
-Alla fine ho notato che sul finale sbagliava qualche mossa che, con tre carte in mano, diventa deterministica. Allora l'ho allenato solo sul finale (`train_finale.py`) contro l'agente forte: il miglioramento è stato di circa 1,5 punti percentuali di win rate contro l'agente forte.
+Finally, I noticed that it made a few mistakes in the endgame, where with three cards in hand the game becomes deterministic. So I trained it on the endgame only (`train_finale.py`) against the strong agent, which improved its win rate against the strong agent by about 1.5 percentage points.
 
 
-## File
+## Files
 
 ```
 briscola/
-├── briscola_gioco/   regole (game.py), agenti di confronto, valutazione
-├── nn/               layer, reti, Adam, gradient check
-├── RL/               codifica dello stato e reward
-├── train_partita.py  training PPO sulla partita intera
-├── train_finale.py   training PPO solo sul finale
+├── briscola_gioco/   rules (game.py), baseline agents, evaluation
+├── nn/               layers, networks, Adam, gradient check
+├── RL/               state encoding and reward
+├── train_partita.py  PPO training on the full game
+├── train_finale.py   PPO training on the endgame only
 ├── play.py           GUI
-└── *.npz             pesi (V4 è il modello finale, briscola_model.npz la prima versione più piccola)
+└── *.npz             weights (V4 is the final model, briscola_model.npz the first, smaller version)
 ```
 
-## Limiti
+## Limitations
 
-- Solo Briscola a due.
-- Contro l'agente forte vince il 64% delle partite: c'è margine, soprattutto in apertura.
+- Two-player Briscola only.
+- Against the strong agent it wins 64% of games: there is room for improvement, especially in the opening.
 
-<!-- Prossimi passi, se ne hai -->
-
-## Licenza
+## License
 
 MIT
